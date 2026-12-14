@@ -399,6 +399,27 @@ class BilateralDeal(unittest.TestCase):
         with self.assertRaises(log.Invalid):
             log.check(forged, ring, NOW)
 
+    def test_custodian_is_sellers_node(self):
+        """Деньги межузловой сделки держит номинальный счёт узла продавца."""
+        self.propose({'custody': NODE_B})
+        self.assertIsNone(deal.custodian(DEAL, self.parties, self.merged()))
+        self.answer(self.b, '2026-09-01T11:00:00Z', 'deal.accepted')
+        self.assertEqual(
+            deal.custodian(DEAL, self.parties, self.merged()), NODE_B)
+
+    def test_third_node_cannot_hold_the_money(self):
+        """Держателем назван чужой узел — не засчитывается."""
+        outsider = _log(NODE_C, bytes(range(64, 96)))
+        self.propose({'custody': NODE_C})
+        self.answer(self.b, '2026-09-01T11:00:00Z', 'deal.accepted')
+        events = self.merged() + outsider.events
+        self.assertIsNone(deal.custodian(DEAL, self.parties, events))
+
+    def test_no_custody_field_means_none(self):
+        self.propose()
+        self.answer(self.b, '2026-09-01T11:00:00Z', 'deal.accepted')
+        self.assertIsNone(deal.custodian(DEAL, self.parties, self.merged()))
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
